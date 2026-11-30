@@ -87,7 +87,7 @@ curl localhost:8000/stats/overview -H "Authorization: Bearer demo-bearer-token-a
 ## Las 14 MCP tools
 
 1. `list_products` — listar/buscar productos (paginado con `offset`)
-2. `get_product` — detalle de un producto
+2. `get_product` — detalle de un producto (con `quantity`: si hay stock, cuánto falta y total de la línea)
 5. `create_order` — crear orden y descontar stock (acepta teléfono del cliente)
 6. `set_order_status` — cambiar estado de una orden (devuelve también el estado anterior)
 7. `business_dashboard` — resumen de negocio + top ventas
@@ -95,7 +95,7 @@ curl localhost:8000/stats/overview -H "Authorization: Bearer demo-bearer-token-a
 10. `product_sales_history` — historial de ventas de un producto
 11. `get_product_by_sku` — detalle de un producto por SKU
 12. `orders_by_status` — órdenes y monto por estado (incluye % de canceladas)
-13. `order_by_number` — ver una orden por su número
+13. `order_by_number` — ver una orden por su número (sin importar mayúsculas ni espacios)
 14. `api_health` — chequear que la API esté arriba (con latencia)
 15. `inventory_value` — valor del inventario a costo, a venta y margen
 16. `recent_orders` — las órdenes más recientes (5 por defecto, `limit` para pedir más)

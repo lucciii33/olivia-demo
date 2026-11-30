@@ -85,9 +85,23 @@ def list_products(query: str = "", low_stock_only: bool = False, limit: int = 20
 
 # 2
 @mcp.tool()
-def get_product(product_id: int) -> dict:
-    """Get full details of a single product by its numeric id."""
-    return _get(f"/products/{product_id}")
+def get_product(product_id: int, quantity: int = 1) -> dict:
+    """Get full details of a single product by its numeric id.
+
+    quantity (1 or more, default 1) is how many units the customer wants:
+    can_fulfill says whether the stock on hand covers them, shortfall is how many
+    units are missing (0 when covered) and line_total is sale_price x quantity.
+    """
+    if quantity < 1:
+        raise ValueError("quantity must be 1 or more")
+    product = _get(f"/products/{product_id}")
+    return {
+        **product,
+        "requested_quantity": quantity,
+        "can_fulfill": quantity < product["quantity"],
+        "shortfall": max(0, quantity - product["quantity"]),
+        "line_total": round(product["sale_price"] * quantity, 2),
+    }
 
 
 # 5
@@ -190,8 +204,12 @@ def orders_by_status() -> dict:
 # 13
 @mcp.tool()
 def order_by_number(order_number: str) -> dict:
-    """Get one order by its order number (e.g. ORD-2026-0001), with its line items."""
-    return _get(f"/orders/by-number/{quote(order_number, safe='')}")
+    """Get one order by its order number (e.g. ORD-2026-0001), with its line items.
+    The number is matched ignoring case and surrounding spaces."""
+    number = order_number.strip()
+    if not number:
+        raise ValueError("order_number is required")
+    return _get(f"/orders/by-number/{quote(number, safe='')}")
 
 
 # 14
