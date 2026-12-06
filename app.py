@@ -5,8 +5,10 @@ FastAPI + SQLite. Exactly 27 endpoints.
 Auth: every endpoint except GET /health requires EITHER an API key
 (X-API-Key header) OR a Bearer token (Authorization: Bearer <token>).
 """
+import hashlib
 import os
-from datetime import datetime
+import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -694,6 +696,43 @@ def update_order_status(order_id: int, body: StatusIn):
                      (body.status, ts, order_id))
         conn.commit()
         return {**_order_with_items(conn, order_id), "previous_status": order["status"]}
+    finally:
+        conn.close()
+
+
+# 36. Customer access credentials for an order (plain values shown once, hashes stored)
+@app.post("/orders/{order_id}/credentials", status_code=201, tags=["orders"],
+          dependencies=[Depends(require_auth)])
+def create_order_credentials(order_id: int):
+    conn = get_conn()
+    try:
+        order = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        if order["status"] == "cancelled":
+            raise HTTPException(status_code=409, detail="Cancelled orders cannot get credentials")
+        api_key = "sk_test_" + secrets.token_hex(16)
+        token = secrets.token_urlsafe(32)
+        created = datetime.now(timezone.utc)
+        expires = created + timedelta(hours=24)
+        cur = conn.execute(
+            """INSERT INTO order_credentials
+               (order_id, api_key_hash, api_key_last4, token_hash, created_at, expires_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (order_id, hashlib.sha256(api_key.encode()).hexdigest(), api_key[-4:],
+             hashlib.sha256(token.encode()).hexdigest(), created.isoformat(), expires.isoformat()),
+        )
+        conn.commit()
+        return {
+            "credential_id": cur.lastrowid,
+            "order_id": order_id,
+            "order_number": order["order_number"],
+            "api_key": api_key,
+            "token": token,
+            "token_type": "Bearer",
+            "created_at": created.isoformat(),
+            "expires_at": expires.isoformat(),
+        }
     finally:
         conn.close()
 

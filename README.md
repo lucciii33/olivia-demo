@@ -83,6 +83,7 @@ curl localhost:8000/stats/overview -H "Authorization: Bearer demo-bearer-token-a
 | 27 | GET    | `/stats/dead-stock`                   | Productos que nunca se vendieron y su costo |
 | 28 | GET    | `/stats/top-customers`                | Cuánto compró cada cliente, de mayor a menor |
 | 30 | GET    | `/stats/average-order-value`          | Ticket promedio total y por mes |
+| 36 | POST   | `/orders/{id}/credentials`            | Crea api_key y token de acceso de una orden (se muestran una vez; en la DB solo el hash) |
 
 ## Las 14 MCP tools
 
@@ -100,6 +101,7 @@ curl localhost:8000/stats/overview -H "Authorization: Bearer demo-bearer-token-a
 15. `inventory_value` — valor del inventario a costo, a venta y margen
 16. `recent_orders` — las órdenes más recientes (5 por defecto, `limit` para pedir más)
 17. `reorder_suggestions` — qué productos reponer y cuánto
+18. `create_order_credentials` — crea api_key y token de acceso para una orden
 
 ### Conectar el MCP a Claude Desktop / VS Code
 

@@ -59,6 +59,19 @@ CREATE TABLE IF NOT EXISTS order_items (
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(id)
 );
+
+-- Customer access credentials for an order. Only SHA-256 hashes are stored:
+-- the plain api_key and token are shown once, in the response that creates them.
+CREATE TABLE IF NOT EXISTS order_credentials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    api_key_hash TEXT NOT NULL,
+    api_key_last4 TEXT NOT NULL,
+    token_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+);
 """
 
 SEED_PRODUCTS = [
