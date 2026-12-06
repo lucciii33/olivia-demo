@@ -1,5 +1,5 @@
 """
-Sailtrim Demo MCP server — 14 tools.
+Sailtrim Demo MCP server — 15 tools.
 
 The MCP tools call the protected REST API over HTTP, authenticating with the
 API key (or Bearer token). This proves the auth layer end to end and keeps a
@@ -247,6 +247,15 @@ def reorder_suggestions() -> dict:
     """Products below their minimum stock, how many units to order and the estimated cost.
     Takes no arguments."""
     return _get("/products/reorder-suggestions")
+
+
+# 18
+@mcp.tool()
+def create_order_credentials(order_id: int) -> dict:
+    """Create customer access credentials (api_key and Bearer token) for an order.
+    The plain values are returned only here; the API stores only their hashes.
+    They expire after 24 hours. Cancelled orders cannot get credentials."""
+    return _post(f"/orders/{order_id}/credentials", {})
 
 
 if __name__ == "__main__":
