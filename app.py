@@ -6,6 +6,7 @@ Auth: every endpoint except GET /health requires EITHER an API key
 (X-API-Key header) OR a Bearer token (Authorization: Bearer <token>).
 """
 import hashlib
+import math
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -464,6 +465,41 @@ def product_quote(
         }
     finally:
         conn.close()
+
+
+# 37. Restock plan: how many packs to buy to reach a target stock (nothing stored)
+@app.get("/products/{product_id}/restock-plan", tags=["products"],
+         dependencies=[Depends(require_auth)])
+def product_restock_plan(
+    product_id: int,
+    target: Optional[int] = Query(None, ge=0, le=100000,
+                                  description="Stock to reach; defaults to minimum_stock"),
+    pack_size: int = Query(1, ge=1, le=100, description="Units per pack; only whole packs are bought"),
+):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Product not found")
+    goal = row["minimum_stock"] if target is None else target
+    units_needed = max(0, goal - row["quantity"])
+    packs = math.ceil(units_needed / pack_size)
+    units_to_order = packs * pack_size
+    return {
+        "product_id": row["id"],
+        "sku": row["sku"],
+        "current_stock": row["quantity"],
+        "target": goal,
+        "units_needed": units_needed,
+        "pack_size": pack_size,
+        "packs": packs,
+        "units_to_order": units_to_order,
+        "stock_after": row["quantity"] + units_to_order,
+        "estimated_cost": round(units_to_order * row["cost_price"], 2),
+        "currency": row["currency"],
+    }
 
 
 # 17. Product order history
