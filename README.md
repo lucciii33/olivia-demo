@@ -84,6 +84,7 @@ curl localhost:8000/stats/overview -H "Authorization: Bearer demo-bearer-token-a
 | 28 | GET    | `/stats/top-customers`                | Cuánto compró cada cliente, de mayor a menor |
 | 30 | GET    | `/stats/average-order-value`          | Ticket promedio total y por mes |
 | 36 | POST   | `/orders/{id}/credentials`            | Crea api_key y token de acceso de una orden (se muestran una vez; en la DB solo el hash) |
+| 37 | GET    | `/products/{id}/restock-plan`         | Cuántos paquetes comprar para llegar a un stock objetivo (`?target=`, `?pack_size=`) |
 
 ## Las 14 MCP tools
 
