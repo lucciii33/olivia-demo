@@ -12,11 +12,11 @@ paths:
   /health:
     get:
       operationId: getHealth
-      summary: Public health check endpoint.
-      description: Public health check endpoint. Returns service status and current time. No authentication required.
+      summary: Public health check.
+      description: Public health check. Returns service status and current time.
       responses:
         '200':
-          description: Service is healthy
+          description: Service is up
           content:
             application/json:
               schema:
@@ -36,12 +36,12 @@ paths:
   /orders:
     get:
       operationId: getOrders
-      summary: List orders with optional status and customer-name filtering, plus pagination.
+      summary: List orders, optionally filtered by status and customer name.
       parameters:
         - name: status
           in: query
           required: false
-          description: 'Filter by status: pending | accepted | cancelled'
+          description: Filter by status (pending|accepted|cancelled)
           schema:
             type: string
         - name: customer
@@ -59,12 +59,12 @@ paths:
         - name: offset
           in: query
           required: false
-          description: Pagination offset (default 0)
+          description: Page offset (default 0)
           schema:
             type: integer
       responses:
         '200':
-          description: Orders list
+          description: List of orders
           content:
             application/json:
               schema:
@@ -113,16 +113,16 @@ paths:
                     customer_email: alice@example.com
                     customer_phone: null
                     status: accepted
-                    total: 1800
+                    total: 10
                     currency: USD
                     notes: null
                     inventory_deducted: 1
-                    created_at: '2026-01-15T10:40:00Z'
-                    updated_at: '2026-01-15T10:40:00Z'
+                    created_at: '2026-01-15T10:30:00Z'
+                    updated_at: '2026-01-15T10:30:00Z'
     post:
       operationId: postOrders
-      summary: Create a new order and deduct stock atomically.
-      description: Create a new order and deduct stock atomically. Order is marked 'accepted' and stock is reduced for each item.
+      summary: Create an order.
+      description: Create an order. Validates stock for every line, deducts inventory, and sets status to 'accepted'.
       requestBody:
         required: true
         content:
@@ -142,11 +142,21 @@ paths:
                 items:
                   type: array
                   items:
-                    type: string
-                  description: 'Order line items. Each item has: sku (String, required) — product SKU; quantity (Integer, required, >0) — units to order.'
+                    type: object
+                    properties:
+                      sku:
+                        type: string
+                        description: Product SKU
+                      quantity:
+                        type: integer
+                        description: Quantity, > 0
+                    required:
+                      - sku
+                      - quantity
+                  description: 'Order line items:'
                 notes:
                   type: string
-                  description: Optional order notes
+                  description: Optional notes
               required:
                 - customer_name
                 - items
@@ -208,22 +218,22 @@ paths:
                 customer_email: alice@example.com
                 customer_phone: null
                 status: accepted
-                total: 1800
+                total: 10
                 currency: USD
                 notes: null
                 inventory_deducted: 1
-                created_at: '2026-01-15T10:40:00Z'
-                updated_at: '2026-01-15T10:40:00Z'
+                created_at: '2026-01-15T10:30:00Z'
+                updated_at: '2026-01-15T10:30:00Z'
                 items:
                   - id: 1
                     order_id: 1
                     product_id: 1
-                    product_name: Mainsail
+                    product_name: Sail Rope
                     quantity: 2
-                    unit_price: 900
-                    subtotal: 1800
+                    unit_price: 5
+                    subtotal: 10
         '400':
-          description: No items or unknown SKU
+          description: Empty order or unknown SKU
           content:
             application/json:
               schema:
@@ -232,7 +242,7 @@ paths:
                   detail:
                     type: string
               example:
-                detail: Unknown SKU 'XXX'
+                detail: Order must have at least one item
         '409':
           description: Insufficient stock
           content:
@@ -243,12 +253,11 @@ paths:
                   detail:
                     type: string
               example:
-                detail: 'Not enough stock for SAIL-001: have 1, need 5'
+                detail: 'Not enough stock for SR-001: have 1, need 2'
   /orders/by-number/{order_number}:
     get:
       operationId: getOrdersByNumberOrderNumber
-      summary: Get an order by its order number (e.g.
-      description: Get an order by its order number (e.g. ORD-2026-0001). Same response as GET /orders/{order_id}.
+      summary: Fetch an order by its human-readable order number.
       parameters:
         - name: order_number
           in: path
@@ -257,7 +266,7 @@ paths:
             type: string
       responses:
         '200':
-          description: Order details with items
+          description: Order found
           content:
             application/json:
               schema:
@@ -317,19 +326,19 @@ paths:
                 customer_email: alice@example.com
                 customer_phone: null
                 status: accepted
-                total: 1800
+                total: 10
                 currency: USD
                 notes: null
-                created_at: '2026-01-15T10:40:00Z'
-                updated_at: '2026-01-15T10:40:00Z'
+                created_at: '2026-01-15T10:30:00Z'
+                updated_at: '2026-01-15T10:30:00Z'
                 items:
                   - id: 1
                     order_id: 1
                     product_id: 1
-                    product_name: Mainsail
+                    product_name: Sail Rope
                     quantity: 2
-                    unit_price: 900
-                    subtotal: 1800
+                    unit_price: 5
+                    subtotal: 10
                 items_count: 1
                 units_count: 2
                 editable: true
@@ -347,18 +356,18 @@ paths:
   /orders/search:
     get:
       operationId: getOrdersSearch
-      summary: Search orders by date range, customer name/email, minimum total, and status.
+      summary: Advanced order search by date range, customer, minimum total and status.
       parameters:
         - name: from
           in: query
           required: false
-          description: Inclusive start date, YYYY-MM-DD
+          description: Inclusive start date (YYYY-MM-DD)
           schema:
             type: string
         - name: to
           in: query
           required: false
-          description: Inclusive end date, YYYY-MM-DD
+          description: Inclusive end date (YYYY-MM-DD)
           schema:
             type: string
         - name: customer
@@ -376,7 +385,7 @@ paths:
         - name: status
           in: query
           required: false
-          description: pending | accepted | cancelled
+          description: pending|accepted|cancelled
           schema:
             type: string
         - name: limit
@@ -388,12 +397,12 @@ paths:
         - name: offset
           in: query
           required: false
-          description: Pagination offset (default 0)
+          description: Page offset (default 0)
           schema:
             type: integer
       responses:
         '200':
-          description: Search results
+          description: Matching orders
           content:
             application/json:
               schema:
@@ -449,7 +458,7 @@ paths:
                   from: '2026-01-01'
                   to: '2026-01-31'
                   customer: Alice
-                  min_total: 100
+                  min_total: 5
                   status: accepted
                 items:
                   - id: 1
@@ -458,12 +467,12 @@ paths:
                     customer_email: alice@example.com
                     customer_phone: null
                     status: accepted
-                    total: 1800
+                    total: 10
                     currency: USD
                     notes: null
                     inventory_deducted: 1
-                    created_at: '2026-01-15T10:40:00Z'
-                    updated_at: '2026-01-15T10:40:00Z'
+                    created_at: '2026-01-15T10:30:00Z'
+                    updated_at: '2026-01-15T10:30:00Z'
         '400':
           description: Invalid date format or range
           content:
@@ -474,11 +483,11 @@ paths:
                   detail:
                     type: string
               example:
-                detail: '''from'' must not be later than ''to'''
+                detail: '''from'' must be a date in YYYY-MM-DD format'
   /orders/{order_id}:
     get:
       operationId: getOrdersOrderId
-      summary: Get an order by ID with items, item count, unit count, and editable status.
+      summary: Fetch an order by id, optionally including line items.
       parameters:
         - name: order_id
           in: path
@@ -493,7 +502,7 @@ paths:
             type: boolean
       responses:
         '200':
-          description: Order details
+          description: Order
           content:
             application/json:
               schema:
@@ -553,19 +562,19 @@ paths:
                 customer_email: alice@example.com
                 customer_phone: null
                 status: accepted
-                total: 1800
+                total: 10
                 currency: USD
                 notes: null
-                created_at: '2026-01-15T10:40:00Z'
-                updated_at: '2026-01-15T10:40:00Z'
+                created_at: '2026-01-15T10:30:00Z'
+                updated_at: '2026-01-15T10:30:00Z'
                 items:
                   - id: 1
                     order_id: 1
                     product_id: 1
-                    product_name: Mainsail
+                    product_name: Sail Rope
                     quantity: 2
-                    unit_price: 900
-                    subtotal: 1800
+                    unit_price: 5
+                    subtotal: 10
                 items_count: 1
                 units_count: 2
                 editable: true
@@ -583,8 +592,8 @@ paths:
   /orders/{order_id}/credentials:
     post:
       operationId: postOrdersOrderIdCredentials
-      summary: Generate customer access credentials (API key and Bearer token) for an order.
-      description: Generate customer access credentials (API key and Bearer token) for an order. Plain values returned once; hashes stored. Expires in 24h.
+      summary: Issue customer access credentials (API key + bearer token) for an order.
+      description: Issue customer access credentials (API key + bearer token) for an order. Plain values returned only once; hashes are stored. Expire in 24h.
       parameters:
         - name: order_id
           in: path
@@ -624,8 +633,8 @@ paths:
                 api_key: '[redacted]'
                 token: '[redacted]'
                 token_type: Bearer
-                created_at: '2026-01-15T14:00:00+00:00'
-                expires_at: '2026-01-16T14:00:00+00:00'
+                created_at: '2026-01-15T10:30:00+00:00'
+                expires_at: '2026-01-16T10:30:00+00:00'
         '404':
           description: Order not found
           content:
@@ -638,7 +647,7 @@ paths:
               example:
                 detail: Order not found
         '409':
-          description: Cancelled orders cannot get credentials
+          description: Order is cancelled
           content:
             application/json:
               schema:
@@ -651,8 +660,8 @@ paths:
   /orders/{order_id}/invoice:
     get:
       operationId: getOrdersOrderIdInvoice
-      summary: Generate an invoice for an order with discount, tax, shipping, instalments, and optional currency conversion.
-      description: Generate an invoice for an order with discount, tax, shipping, instalments, and optional currency conversion. Nothing stored.
+      summary: Build an invoice with discount, tax, shipping, instalments and currency conversion.
+      description: Build an invoice with discount, tax, shipping, instalments and currency conversion. Nothing is stored.
       parameters:
         - name: order_id
           in: path
@@ -662,25 +671,25 @@ paths:
         - name: tax_rate
           in: query
           required: false
-          description: Tax %, applied after the discount (0-30, default 21)
+          description: Tax % (0 to 30, default 21)
           schema:
             type: number
         - name: discount_percent
           in: query
           required: false
-          description: Discount % on the subtotal (0-100, default 0)
+          description: Discount % on the subtotal (0 to 100, default 0)
           schema:
             type: number
         - name: currency
           in: query
           required: false
-          description: 'Target currency for converted total: USD | EUR | GBP (default USD)'
+          description: USD|EUR|GBP for converted total (default USD)
           schema:
             type: string
         - name: instalments
           in: query
           required: false
-          description: Number of equal instalments (0-12, default 1)
+          description: Split total in 1 to 12 parts (default 1)
           schema:
             type: integer
       responses:
@@ -723,15 +732,15 @@ paths:
                   tax_rate:
                     type: integer
                   tax:
-                    type: integer
+                    type: number
                   shipping:
                     type: integer
                   total:
-                    type: integer
+                    type: number
                   instalments:
                     type: integer
                   instalment_amount:
-                    type: integer
+                    type: number
                   currency:
                     type: string
                   converted_currency:
@@ -746,24 +755,24 @@ paths:
                 order_number: ORD-2026-0001
                 customer_name: Alice
                 lines:
-                  - sku: SAIL-001
+                  - sku: SR-001
                     quantity: 2
-                    unit_price: 900
-                    amount: 1800
-                subtotal: 1800
+                    unit_price: 5
+                    amount: 10
+                subtotal: 10
                 discount_percent: 0
                 discount: 0
-                taxable_amount: 1800
+                taxable_amount: 10
                 tax_rate: 21
-                tax: 378
+                tax: 2.1
                 shipping: 25
-                total: 2203
+                total: 37.1
                 instalments: 1
-                instalment_amount: 2203
+                instalment_amount: 37.1
                 currency: USD
                 converted_currency: EUR
                 exchange_rate: 0.92
-                converted_total: 2026.76
+                converted_total: 34.13
         '404':
           description: Order not found
           content:
@@ -776,7 +785,7 @@ paths:
               example:
                 detail: Order not found
         '409':
-          description: Cancelled orders have no invoice
+          description: Cancelled order
           content:
             application/json:
               schema:
@@ -789,8 +798,8 @@ paths:
   /orders/{order_id}/items:
     put:
       operationId: putOrdersOrderIdItems
-      summary: Replace all items in an order atomically, adjusting stock accordingly.
-      description: Replace all items in an order atomically, adjusting stock accordingly. Existing lines keep their original unit price. Supports dry-run and optimistic locking via expected_total.
+      summary: Replace an order's line items atomically.
+      description: Replace an order's line items atomically. Reuses prior prices for kept SKUs; adjusts stock for deducted orders. Supports dry-run and optimistic locking via expected_total.
       parameters:
         - name: order_id
           in: path
@@ -813,11 +822,21 @@ paths:
                 items:
                   type: array
                   items:
-                    type: string
-                  description: 'New set of line items (1-50). Each item: sku (String, required) — product SKU; quantity (Integer, required, >0) — units.'
+                    type: object
+                    properties:
+                      sku:
+                        type: string
+                        description: Product SKU (unique within the request)
+                      quantity:
+                        type: integer
+                        description: Quantity, > 0
+                    required:
+                      - sku
+                      - quantity
+                  description: '1 to 50 new line items:'
                 expected_total:
                   type: number
-                  description: 'Optional lock: the total the caller last saw. Mismatch returns 409.'
+                  description: Total the caller last saw; mismatch returns 409
               required:
                 - items
       responses:
@@ -893,22 +912,22 @@ paths:
                 customer_email: alice@example.com
                 customer_phone: null
                 status: accepted
-                total: 2700
+                total: 15
                 currency: USD
                 notes: null
                 inventory_deducted: 1
-                created_at: '2026-01-15T10:40:00Z'
-                updated_at: '2026-01-15T15:00:00Z'
+                created_at: '2026-01-15T10:30:00Z'
+                updated_at: '2026-01-15T11:45:00Z'
                 items:
                   - id: 2
                     order_id: 1
                     product_id: 1
-                    product_name: Mainsail
+                    product_name: Sail Rope
                     quantity: 3
-                    unit_price: 900
-                    subtotal: 2700
+                    unit_price: 5
+                    subtotal: 15
                 changes:
-                  - sku: SAIL-001
+                  - sku: SR-001
                     before: 2
                     after: 3
                     stock_delta: -1
@@ -923,7 +942,7 @@ paths:
                   detail:
                     type: string
               example:
-                detail: Unknown SKU 'XXX'
+                detail: Duplicate SKU 'SR-001'
         '404':
           description: Order not found
           content:
@@ -936,7 +955,7 @@ paths:
               example:
                 detail: Order not found
         '409':
-          description: Order cancelled, total mismatch, or insufficient stock
+          description: Cancelled order, total conflict, or insufficient stock
           content:
             application/json:
               schema:
@@ -945,12 +964,12 @@ paths:
                   detail:
                     type: string
               example:
-                detail: Cancelled orders cannot be edited
+                detail: 'Not enough stock for SR-001: have 1, need 2'
   /orders/{order_id}/status:
     patch:
       operationId: patchOrdersOrderIdStatus
-      summary: Update an order's status.
-      description: Update an order's status. Cancelling an order whose stock was deducted will restock the items. Cancelled orders cannot change status.
+      summary: Change an order's status.
+      description: Change an order's status. Cancelling an order with deducted stock restocks it. Cancelled orders are final.
       parameters:
         - name: order_id
           in: path
@@ -966,12 +985,12 @@ paths:
               properties:
                 status:
                   type: string
-                  description: 'New status: pending | accepted | cancelled'
+                  description: pending | accepted | cancelled
               required:
                 - status
       responses:
         '200':
-          description: Order status updated
+          description: Status updated
           content:
             application/json:
               schema:
@@ -1029,20 +1048,20 @@ paths:
                 customer_email: alice@example.com
                 customer_phone: null
                 status: cancelled
-                total: 1800
+                total: 10
                 currency: USD
                 notes: null
                 inventory_deducted: 0
-                created_at: '2026-01-15T10:40:00Z'
-                updated_at: '2026-01-15T13:00:00Z'
+                created_at: '2026-01-15T10:30:00Z'
+                updated_at: '2026-01-15T11:30:00Z'
                 items:
                   - id: 1
                     order_id: 1
                     product_id: 1
-                    product_name: Mainsail
+                    product_name: Sail Rope
                     quantity: 2
-                    unit_price: 900
-                    subtotal: 1800
+                    unit_price: 5
+                    subtotal: 10
                 previous_status: accepted
         '400':
           description: Invalid status
@@ -1080,30 +1099,30 @@ paths:
   /products:
     get:
       operationId: getProducts
-      summary: List products with optional search filter (by name or SKU), low-stock filter, and pagination.
+      summary: List products with optional search and low-stock filter.
       parameters:
         - name: q
           in: query
           required: false
-          description: Search by name or SKU (partial match)
+          description: Search name or SKU
           schema:
             type: string
         - name: low_stock
           in: query
           required: false
-          description: Filter to only low-stock products (default false)
+          description: Only return products at or below minimum_stock
           schema:
             type: boolean
         - name: limit
           in: query
           required: false
-          description: Max results to return (default 50)
+          description: Page size (default 50)
           schema:
             type: integer
         - name: offset
           in: query
           required: false
-          description: Pagination offset (default 0)
+          description: Page offset (default 0)
           schema:
             type: integer
       responses:
@@ -1136,7 +1155,7 @@ paths:
                         unit:
                           type: string
                         cost_price:
-                          type: integer
+                          type: number
                         sale_price:
                           type: integer
                         currency:
@@ -1153,22 +1172,22 @@ paths:
                 count: 1
                 items:
                   - id: 1
-                    name: Mainsail
-                    sku: SAIL-001
-                    description: Standard mainsail
-                    quantity: 10
-                    minimum_stock: 2
-                    unit: unit
-                    cost_price: 500
-                    sale_price: 900
+                    name: Sail Rope
+                    sku: SR-001
+                    description: Nylon rope
+                    quantity: 100
+                    minimum_stock: 10
+                    unit: meter
+                    cost_price: 2.5
+                    sale_price: 5
                     currency: USD
                     created_at: '2026-01-15T10:30:00Z'
                     updated_at: '2026-01-15T10:30:00Z'
                     low_stock: false
     post:
       operationId: postProducts
-      summary: Create a new product in the inventory.
-      description: Create a new product in the inventory. SKU must be unique.
+      summary: Create a new product.
+      description: Create a new product. SKU must be unique.
       requestBody:
         required: true
         content:
@@ -1181,7 +1200,7 @@ paths:
                   description: Product name
                 sku:
                   type: string
-                  description: Unique product SKU
+                  description: Unique SKU identifier
                 description:
                   type: string
                   description: Optional product description
@@ -1190,7 +1209,7 @@ paths:
                   description: Initial stock quantity (default 0)
                 minimum_stock:
                   type: integer
-                  description: Minimum stock threshold for low-stock alerts (default 0)
+                  description: Low-stock threshold (default 0)
                 unit:
                   type: string
                   description: Unit of measure (default 'unit')
@@ -1208,7 +1227,7 @@ paths:
                 - sku
       responses:
         '200':
-          description: Product created successfully
+          description: Product created
           content:
             application/json:
               schema:
@@ -1229,7 +1248,7 @@ paths:
                   unit:
                     type: string
                   cost_price:
-                    type: integer
+                    type: number
                   sale_price:
                     type: integer
                   currency:
@@ -1244,14 +1263,14 @@ paths:
                     type: boolean
               example:
                 id: 1
-                name: Mainsail
-                sku: SAIL-001
-                description: Standard mainsail
-                quantity: 10
-                minimum_stock: 2
-                unit: unit
-                cost_price: 500
-                sale_price: 900
+                name: Sail Rope
+                sku: SR-001
+                description: Nylon rope
+                quantity: 100
+                minimum_stock: 10
+                unit: meter
+                cost_price: 2.5
+                sale_price: 5
                 currency: USD
                 created_at: '2026-01-15T10:30:00Z'
                 updated_at: '2026-01-15T10:30:00Z'
@@ -1266,12 +1285,12 @@ paths:
                   detail:
                     type: string
               example:
-                detail: SKU 'SAIL-001' already exists
+                detail: SKU 'SR-001' already exists
   /products/bulk-adjust:
     post:
       operationId: postProductsBulkAdjust
-      summary: Bulk adjust stock for multiple products atomically (all-or-nothing).
-      description: Bulk adjust stock for multiple products atomically (all-or-nothing). Each SKU may appear only once.
+      summary: Adjust stock for many products in a single atomic operation.
+      description: Adjust stock for many products in a single atomic operation. Fails all-or-nothing on validation errors.
       requestBody:
         required: true
         content:
@@ -1282,16 +1301,26 @@ paths:
                 items:
                   type: array
                   items:
-                    type: string
-                  description: 'List of stock adjustments (1-100 items). Each item has: sku (String, required) — product SKU; delta (Integer, required) — positive to add stock, negative to remove.'
+                    type: object
+                    properties:
+                      sku:
+                        type: string
+                        description: Product SKU
+                      delta:
+                        type: integer
+                        description: Positive to add stock, negative to remove
+                    required:
+                      - sku
+                      - delta
+                  description: '1 to 100 adjustment lines, each with:'
                 reason:
                   type: string
-                  description: Optional reason for the bulk adjustment
+                  description: Optional reason for the adjustment
               required:
                 - items
       responses:
         '200':
-          description: Bulk adjustment applied successfully
+          description: All adjustments applied
           content:
             application/json:
               schema:
@@ -1323,22 +1352,22 @@ paths:
               example:
                 count: 2
                 total_delta: 15
-                reason: Restock
+                reason: restock
                 adjusted:
                   - product_id: 1
-                    sku: SAIL-001
-                    previous_quantity: 10
-                    delta: 5
-                    quantity: 15
+                    sku: SR-001
+                    previous_quantity: 100
+                    delta: 10
+                    quantity: 110
                     low_stock: false
                   - product_id: 2
-                    sku: SAIL-002
-                    previous_quantity: 2
-                    delta: 10
-                    quantity: 12
-                    low_stock: false
+                    sku: CL-002
+                    previous_quantity: 5
+                    delta: 5
+                    quantity: 10
+                    low_stock: true
         '400':
-          description: Duplicate SKU, unknown SKU, or insufficient stock
+          description: Validation failed (duplicate SKU, unknown SKU, insufficient stock)
           content:
             application/json:
               schema:
@@ -1347,11 +1376,11 @@ paths:
                   detail:
                     type: string
               example:
-                detail: Unknown SKU 'XXX'
+                detail: Unknown SKU 'XX-999'
   /products/by-sku/{sku}:
     get:
       operationId: getProductsBySkuSku
-      summary: Get a product by its SKU.
+      summary: Fetch a product by its SKU.
       parameters:
         - name: sku
           in: path
@@ -1360,7 +1389,7 @@ paths:
             type: string
       responses:
         '200':
-          description: Product details
+          description: Product found
           content:
             application/json:
               schema:
@@ -1381,7 +1410,7 @@ paths:
                   unit:
                     type: string
                   cost_price:
-                    type: integer
+                    type: number
                   sale_price:
                     type: integer
                   currency:
@@ -1396,20 +1425,20 @@ paths:
                     type: boolean
               example:
                 id: 1
-                name: Mainsail
-                sku: SAIL-001
-                description: Standard mainsail
-                quantity: 10
-                minimum_stock: 2
-                unit: unit
-                cost_price: 500
-                sale_price: 900
+                name: Sail Rope
+                sku: SR-001
+                description: Nylon rope
+                quantity: 100
+                minimum_stock: 10
+                unit: meter
+                cost_price: 2.5
+                sale_price: 5
                 currency: USD
                 created_at: '2026-01-15T10:30:00Z'
                 updated_at: '2026-01-15T10:30:00Z'
                 low_stock: false
         '404':
-          description: Product not found
+          description: SKU not found
           content:
             application/json:
               schema:
@@ -1418,11 +1447,11 @@ paths:
                   detail:
                     type: string
               example:
-                detail: No product with SKU 'XXX'
+                detail: No product with SKU 'XX-999'
   /products/low-stock:
     get:
       operationId: getProductsLowStock
-      summary: List all products at or below their minimum stock threshold, with shortfall info.
+      summary: List products at or below their minimum stock, with shortfall info.
       responses:
         '200':
           description: Low-stock products
@@ -1446,7 +1475,6 @@ paths:
                           type: string
                         sku:
                           type: string
-                        description: {}
                         quantity:
                           type: integer
                         minimum_stock:
@@ -1471,26 +1499,25 @@ paths:
                           type: integer
               example:
                 count: 1
-                total_shortfall: 3
+                total_shortfall: 5
                 items:
                   - id: 2
-                    name: Jib
-                    sku: SAIL-002
-                    description: null
-                    quantity: 2
-                    minimum_stock: 5
+                    name: Cleat
+                    sku: CL-002
+                    quantity: 5
+                    minimum_stock: 10
                     unit: unit
-                    cost_price: 300
-                    sale_price: 550
+                    cost_price: 1
+                    sale_price: 3
                     currency: USD
                     created_at: '2026-01-15T10:30:00Z'
                     updated_at: '2026-01-15T10:30:00Z'
                     low_stock: true
-                    shortfall: 3
+                    shortfall: 5
   /products/reorder-suggestions:
     get:
       operationId: getProductsReorderSuggestions
-      summary: 'Suggest reorder quantities for low-stock products: restock up to twice the minimum with cost estimate.'
+      summary: Suggest how many units to reorder for low-stock products, aiming at twice the minimum stock.
       responses:
         '200':
           description: Reorder suggestions
@@ -1528,21 +1555,21 @@ paths:
                           type: integer
               example:
                 count: 1
-                total_units: 8
-                estimated_cost: 2400
+                total_units: 15
+                estimated_cost: 15
                 currency: USD
                 items:
                   - id: 2
-                    sku: SAIL-002
-                    name: Jib
-                    quantity: 2
-                    minimum_stock: 5
-                    suggested_order: 8
-                    estimated_cost: 2400
+                    sku: CL-002
+                    name: Cleat
+                    quantity: 5
+                    minimum_stock: 10
+                    suggested_order: 15
+                    estimated_cost: 15
   /products/{product_id}:
     get:
       operationId: getProductsProductId
-      summary: Get a product by ID with computed stock cost value, stock sale value, and units-to-minimum info.
+      summary: Fetch a product by id, with computed stock cost/sale value and units-to-minimum.
       parameters:
         - name: product_id
           in: path
@@ -1551,7 +1578,7 @@ paths:
             type: string
       responses:
         '200':
-          description: Product details with computed values
+          description: Product found
           content:
             application/json:
               schema:
@@ -1572,7 +1599,7 @@ paths:
                   unit:
                     type: string
                   cost_price:
-                    type: integer
+                    type: number
                   sale_price:
                     type: integer
                   currency:
@@ -1593,20 +1620,20 @@ paths:
                     type: integer
               example:
                 id: 1
-                name: Mainsail
-                sku: SAIL-001
-                description: Standard mainsail
-                quantity: 10
-                minimum_stock: 2
-                unit: unit
-                cost_price: 500
-                sale_price: 900
+                name: Sail Rope
+                sku: SR-001
+                description: Nylon rope
+                quantity: 100
+                minimum_stock: 10
+                unit: meter
+                cost_price: 2.5
+                sale_price: 5
                 currency: USD
                 created_at: '2026-01-15T10:30:00Z'
                 updated_at: '2026-01-15T10:30:00Z'
                 low_stock: false
-                stock_cost_value: 5000
-                stock_sale_value: 9000
+                stock_cost_value: 250
+                stock_sale_value: 500
                 units_to_minimum: 0
         '404':
           description: Product not found
@@ -1621,8 +1648,8 @@ paths:
                 detail: Product not found
     put:
       operationId: putProductsProductId
-      summary: Update product fields.
-      description: Update product fields. Only provided fields are changed. Returns the updated product with list of changed fields.
+      summary: Partially update a product.
+      description: Partially update a product. Only non-null fields are applied.
       parameters:
         - name: product_id
           in: path
@@ -1638,28 +1665,28 @@ paths:
               properties:
                 name:
                   type: string
-                  description: Product name
+                  description: New product name
                 description:
                   type: string
-                  description: Product description
+                  description: New description
                 quantity:
                   type: integer
-                  description: Stock quantity
+                  description: New stock quantity
                 minimum_stock:
                   type: integer
-                  description: Minimum stock threshold
+                  description: New low-stock threshold
                 unit:
                   type: string
-                  description: Unit of measure
+                  description: New unit of measure
                 cost_price:
                   type: number
-                  description: Cost price per unit
+                  description: New cost price
                 sale_price:
                   type: number
-                  description: Sale price per unit
+                  description: New sale price
                 currency:
                   type: string
-                  description: Currency code
+                  description: New currency code
       responses:
         '200':
           description: Product updated
@@ -1683,7 +1710,7 @@ paths:
                   unit:
                     type: string
                   cost_price:
-                    type: integer
+                    type: number
                   sale_price:
                     type: integer
                   currency:
@@ -1702,14 +1729,14 @@ paths:
                       type: string
               example:
                 id: 1
-                name: Mainsail Pro
-                sku: SAIL-001
-                description: Updated description
-                quantity: 10
-                minimum_stock: 2
-                unit: unit
-                cost_price: 500
-                sale_price: 950
+                name: Sail Rope Pro
+                sku: SR-001
+                description: Nylon rope
+                quantity: 100
+                minimum_stock: 10
+                unit: meter
+                cost_price: 2.5
+                sale_price: 6
                 currency: USD
                 created_at: '2026-01-15T10:30:00Z'
                 updated_at: '2026-01-15T11:00:00Z'
@@ -1730,7 +1757,7 @@ paths:
                 detail: Product not found
     delete:
       operationId: deleteProductsProductId
-      summary: Delete a product by ID.
+      summary: Delete a product by id.
       parameters:
         - name: product_id
           in: path
@@ -1754,7 +1781,7 @@ paths:
               example:
                 deleted: true
                 id: 1
-                sku: SAIL-001
+                sku: SR-001
         '404':
           description: Product not found
           content:
@@ -1769,8 +1796,8 @@ paths:
   /products/{product_id}/adjust-stock:
     post:
       operationId: postProductsProductIdAdjustStock
-      summary: Adjust the stock of a product by a delta.
-      description: Adjust the stock of a product by a delta. Supports optimistic locking via expected_quantity and dry-run preview.
+      summary: Adjust the stock of one product.
+      description: Adjust the stock of one product. Supports optimistic locking via expected_quantity and dry-run preview.
       parameters:
         - name: product_id
           in: path
@@ -1795,15 +1822,15 @@ paths:
                   description: Positive to add stock, negative to remove
                 reason:
                   type: string
-                  description: Optional reason for the adjustment
+                  description: Optional reason
                 expected_quantity:
                   type: integer
-                  description: 'Optional lock: the quantity the caller last saw. Mismatch returns 409.'
+                  description: Quantity the caller last saw; mismatch returns 409
               required:
                 - delta
       responses:
         '200':
-          description: Stock adjusted (or previewed)
+          description: Adjustment applied (or previewed)
           content:
             application/json:
               schema:
@@ -1818,7 +1845,8 @@ paths:
                         type: string
                       sku:
                         type: string
-                      description: {}
+                      description:
+                        type: string
                       quantity:
                         type: integer
                       minimum_stock:
@@ -1826,7 +1854,7 @@ paths:
                       unit:
                         type: string
                       cost_price:
-                        type: integer
+                        type: number
                       sale_price:
                         type: integer
                       currency:
@@ -1850,21 +1878,21 @@ paths:
               example:
                 product:
                   id: 1
-                  name: Mainsail
-                  sku: SAIL-001
-                  description: null
-                  quantity: 15
-                  minimum_stock: 2
-                  unit: unit
-                  cost_price: 500
-                  sale_price: 900
+                  name: Sail Rope
+                  sku: SR-001
+                  description: Nylon rope
+                  quantity: 110
+                  minimum_stock: 10
+                  unit: meter
+                  cost_price: 2.5
+                  sale_price: 5
                   currency: USD
                   created_at: '2026-01-15T10:30:00Z'
-                  updated_at: '2026-01-15T12:00:00Z'
+                  updated_at: '2026-01-15T11:05:00Z'
                   low_stock: false
-                previous_quantity: 10
-                applied_delta: 5
-                reason: Restock
+                previous_quantity: 100
+                applied_delta: 10
+                reason: restock
                 dry_run: false
         '404':
           description: Product not found
@@ -1878,7 +1906,7 @@ paths:
               example:
                 detail: Product not found
         '409':
-          description: Stock conflict (expected mismatch or insufficient)
+          description: Stock conflict or insufficient stock
           content:
             application/json:
               schema:
@@ -1887,7 +1915,7 @@ paths:
                   detail:
                     type: string
               example:
-                detail: 'Not enough stock: have 10, delta -15'
+                detail: 'Not enough stock: have 5, delta -10'
         '422':
           description: Invalid delta
           content:
@@ -1902,7 +1930,7 @@ paths:
   /products/{product_id}/availability:
     get:
       operationId: getProductsProductIdAvailability
-      summary: Check whether a given quantity of a product can be sold right now, with pricing info.
+      summary: Check whether a given quantity of a product can be fulfilled right now.
       parameters:
         - name: product_id
           in: path
@@ -1912,12 +1940,12 @@ paths:
         - name: quantity
           in: query
           required: true
-          description: Units to check (1-10000)
+          description: Units to check (1 to 10000)
           schema:
             type: integer
       responses:
         '200':
-          description: Availability result
+          description: Availability info
           content:
             application/json:
               schema:
@@ -1943,13 +1971,13 @@ paths:
                     type: string
               example:
                 product_id: 1
-                sku: SAIL-001
-                requested: 5
-                available: 10
+                sku: SR-001
+                requested: 10
+                available: 100
                 can_fulfill: true
                 shortfall: 0
                 low_stock_after: false
-                line_total: 4500
+                line_total: 50
                 currency: USD
         '404':
           description: Product not found
@@ -1965,7 +1993,7 @@ paths:
   /products/{product_id}/orders:
     get:
       operationId: getProductsProductIdOrders
-      summary: 'Get the order history for a product: all order lines that include this product, with sales totals.'
+      summary: Order history for a product, with unit and revenue totals.
       parameters:
         - name: product_id
           in: path
@@ -1975,12 +2003,12 @@ paths:
         - name: include_cancelled
           in: query
           required: false
-          description: Also include cancelled orders (default false)
+          description: Also list cancelled orders (default false)
           schema:
             type: boolean
       responses:
         '200':
-          description: Order history for the product
+          description: Product order history
           content:
             application/json:
               schema:
@@ -1995,7 +2023,8 @@ paths:
                         type: string
                       sku:
                         type: string
-                      description: {}
+                      description:
+                        type: string
                       quantity:
                         type: integer
                       minimum_stock:
@@ -2003,7 +2032,7 @@ paths:
                       unit:
                         type: string
                       cost_price:
-                        type: integer
+                        type: number
                       sale_price:
                         type: integer
                       currency:
@@ -2047,30 +2076,30 @@ paths:
               example:
                 product:
                   id: 1
-                  name: Mainsail
-                  sku: SAIL-001
-                  description: null
-                  quantity: 10
-                  minimum_stock: 2
-                  unit: unit
-                  cost_price: 500
-                  sale_price: 900
+                  name: Sail Rope
+                  sku: SR-001
+                  description: Nylon rope
+                  quantity: 100
+                  minimum_stock: 10
+                  unit: meter
+                  cost_price: 2.5
+                  sale_price: 5
                   currency: USD
                   created_at: '2026-01-15T10:30:00Z'
                   updated_at: '2026-01-15T10:30:00Z'
                   low_stock: false
                 orders_count: 1
                 units_sold: 2
-                revenue: 1800
+                revenue: 10
                 items:
                   - order_id: 1
                     order_number: ORD-2026-0001
                     customer_name: Alice
                     status: accepted
-                    created_at: '2026-01-15T10:40:00Z'
+                    created_at: '2026-01-15T10:30:00Z'
                     quantity: 2
-                    unit_price: 900
-                    subtotal: 1800
+                    unit_price: 5
+                    subtotal: 10
         '404':
           description: Product not found
           content:
@@ -2085,8 +2114,8 @@ paths:
   /products/{product_id}/quote:
     get:
       operationId: getProductsProductIdQuote
-      summary: Price quote with volume discount tiers (5/10/15%) and optional coupon code.
-      description: Price quote with volume discount tiers (5/10/15%) and optional coupon code. Nothing stored; stock not checked.
+      summary: Produce a price quote with volume discount tiers and optional coupon.
+      description: Produce a price quote with volume discount tiers and optional coupon. Nothing is stored.
       parameters:
         - name: product_id
           in: path
@@ -2096,18 +2125,18 @@ paths:
         - name: quantity
           in: query
           required: true
-          description: Units to quote (1-1000)
+          description: Units to quote (1 to 1000)
           schema:
             type: integer
         - name: coupon
           in: query
           required: false
-          description: 'Coupon code: SAIL5 or SAIL10 (any case)'
+          description: Coupon code (SAIL5 or SAIL10, any case)
           schema:
             type: string
       responses:
         '200':
-          description: Price quote
+          description: Quote computed
           content:
             application/json:
               schema:
@@ -2132,23 +2161,23 @@ paths:
                   coupon_discount_percent:
                     type: integer
                   coupon_discount:
-                    type: integer
+                    type: number
                   total:
-                    type: integer
+                    type: number
                   currency:
                     type: string
               example:
                 product_id: 1
-                sku: SAIL-001
+                sku: SR-001
                 quantity: 50
-                unit_price: 900
-                subtotal: 45000
+                unit_price: 5
+                subtotal: 250
                 volume_discount_percent: 10
-                discount: 4500
+                discount: 25
                 coupon: SAIL5
                 coupon_discount_percent: 5
-                coupon_discount: 2025
-                total: 38475
+                coupon_discount: 11.25
+                total: 213.75
                 currency: USD
         '400':
           description: Unknown coupon
@@ -2160,7 +2189,83 @@ paths:
                   detail:
                     type: string
               example:
-                detail: Unknown coupon 'BAD'
+                detail: Unknown coupon 'FOO'
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+              example:
+                detail: Product not found
+  /products/{product_id}/restock-plan:
+    get:
+      operationId: getProductsProductIdRestockPlan
+      summary: Compute how many whole packs to buy to reach a target stock.
+      description: Compute how many whole packs to buy to reach a target stock. Nothing is stored.
+      parameters:
+        - name: product_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: target
+          in: query
+          required: false
+          description: Stock to reach; defaults to minimum_stock
+          schema:
+            type: integer
+        - name: pack_size
+          in: query
+          required: false
+          description: Units per pack (1 to 100, default 1)
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Restock plan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  product_id:
+                    type: integer
+                  sku:
+                    type: string
+                  current_stock:
+                    type: integer
+                  target:
+                    type: integer
+                  units_needed:
+                    type: integer
+                  pack_size:
+                    type: integer
+                  packs:
+                    type: integer
+                  units_to_order:
+                    type: integer
+                  stock_after:
+                    type: integer
+                  estimated_cost:
+                    type: integer
+                  currency:
+                    type: string
+              example:
+                product_id: 2
+                sku: CL-002
+                current_stock: 5
+                target: 20
+                units_needed: 15
+                pack_size: 6
+                packs: 3
+                units_to_order: 18
+                stock_after: 23
+                estimated_cost: 18
+                currency: USD
         '404':
           description: Product not found
           content:
@@ -2175,8 +2280,7 @@ paths:
   /stats/average-order-value:
     get:
       operationId: getStatsAverageOrderValue
-      summary: Average order value overall and broken down by month.
-      description: Average order value overall and broken down by month. Excludes cancelled orders.
+      summary: Average order value overall and per month, excluding cancelled orders.
       responses:
         '200':
           description: Average order value
@@ -2188,9 +2292,9 @@ paths:
                   orders:
                     type: integer
                   revenue:
-                    type: integer
+                    type: number
                   average_order_value:
-                    type: integer
+                    type: number
                   currency:
                     type: string
                   months:
@@ -2203,23 +2307,23 @@ paths:
                         orders:
                           type: integer
                         revenue:
-                          type: integer
+                          type: number
                         average_order_value:
-                          type: integer
+                          type: number
               example:
-                orders: 10
-                revenue: 18000
-                average_order_value: 1800
+                orders: 5
+                revenue: 850.5
+                average_order_value: 170.1
                 currency: USD
                 months:
                   - month: 2026-01
-                    orders: 10
-                    revenue: 18000
-                    average_order_value: 1800
+                    orders: 5
+                    revenue: 850.5
+                    average_order_value: 170.1
   /stats/dead-stock:
     get:
       operationId: getStatsDeadStock
-      summary: Products that have never been sold (no non-cancelled order items), sorted by cost value descending.
+      summary: Products that were never sold (ignoring cancelled orders), with cost value.
       responses:
         '200':
           description: Dead stock
@@ -2248,24 +2352,24 @@ paths:
                         quantity:
                           type: integer
                         cost_price:
-                          type: integer
+                          type: number
                         cost_value:
                           type: integer
               example:
                 count: 1
-                cost_value: 2500
+                cost_value: 25
                 currency: USD
                 items:
-                  - id: 5
-                    sku: SAIL-005
-                    name: Spinnaker
-                    quantity: 5
-                    cost_price: 500
-                    cost_value: 2500
+                  - id: 3
+                    sku: XY-003
+                    name: Unused Item
+                    quantity: 10
+                    cost_price: 2.5
+                    cost_value: 25
   /stats/inventory-value:
     get:
       operationId: getStatsInventoryValue
-      summary: 'Inventory valuation: product count, cost value, retail value, and potential margin.'
+      summary: Total inventory cost and retail value, with potential margin.
       responses:
         '200':
           description: Inventory value
@@ -2285,16 +2389,15 @@ paths:
                   currency:
                     type: string
               example:
-                products: 25
-                cost_value: 15000
-                retail_value: 28000
-                potential_margin: 13000
+                products: 10
+                cost_value: 1250
+                retail_value: 2500
+                potential_margin: 1250
                 currency: USD
   /stats/orders-by-status:
     get:
       operationId: getStatsOrdersByStatus
-      summary: Order count and total value grouped by status.
-      description: Order count and total value grouped by status. Always includes pending, accepted, and cancelled (even if zero).
+      summary: Counts and totals for every status (pending, accepted, cancelled).
       responses:
         '200':
           description: Orders by status
@@ -2317,24 +2420,24 @@ paths:
                         total:
                           type: integer
               example:
-                total_orders: 10
+                total_orders: 5
                 statuses:
                   - status: pending
-                    orders: 2
-                    total: 3000
+                    orders: 0
+                    total: 0
                   - status: accepted
-                    orders: 7
-                    total: 15000
+                    orders: 4
+                    total: 850.5
                   - status: cancelled
                     orders: 1
-                    total: 500
+                    total: 50
   /stats/overview:
     get:
       operationId: getStatsOverview
-      summary: 'High-level inventory and sales overview: product count, low-stock count, inventory cost value, order count, and revenue.'
+      summary: 'Key business metrics: product count, low-stock count, inventory cost, orders and revenue.'
       responses:
         '200':
-          description: Overview stats
+          description: Overview
           content:
             application/json:
               schema:
@@ -2349,24 +2452,23 @@ paths:
                   orders:
                     type: integer
                   revenue:
-                    type: integer
+                    type: number
                   currency:
                     type: string
               example:
-                products: 25
-                low_stock_products: 3
-                inventory_cost_value: 15000
-                orders: 10
-                revenue: 18000
+                products: 10
+                low_stock_products: 2
+                inventory_cost_value: 1250
+                orders: 5
+                revenue: 850.5
                 currency: USD
   /stats/product-margins:
     get:
       operationId: getStatsProductMargins
-      summary: Per-product profit margins (absolute and percentage), sorted by highest margin.
-      description: Per-product profit margins (absolute and percentage), sorted by highest margin. Also returns average margin percent.
+      summary: Per-product margin and margin percent, sorted highest first.
       responses:
         '200':
-          description: Product margins
+          description: Margins
           content:
             application/json:
               schema:
@@ -2377,7 +2479,7 @@ paths:
                   currency:
                     type: string
                   average_margin_percent:
-                    type: number
+                    type: integer
                   items:
                     type: array
                     items:
@@ -2390,40 +2492,39 @@ paths:
                         name:
                           type: string
                         cost_price:
-                          type: integer
+                          type: number
                         sale_price:
                           type: integer
                         margin:
-                          type: integer
-                        margin_percent:
                           type: number
+                        margin_percent:
+                          type: integer
               example:
                 count: 1
                 currency: USD
-                average_margin_percent: 44.4
+                average_margin_percent: 50
                 items:
                   - id: 1
-                    sku: SAIL-001
-                    name: Mainsail
-                    cost_price: 500
-                    sale_price: 900
-                    margin: 400
-                    margin_percent: 44.4
+                    sku: SR-001
+                    name: Sail Rope
+                    cost_price: 2.5
+                    sale_price: 5
+                    margin: 2.5
+                    margin_percent: 50
   /stats/sales-by-month:
     get:
       operationId: getStatsSalesByMonth
-      summary: Sales aggregated by month (excludes cancelled orders), optionally filtered by year.
-      description: Sales aggregated by month (excludes cancelled orders), optionally filtered by year. Includes totals and best month.
+      summary: Monthly sales breakdown with totals and best month, excluding cancelled orders.
       parameters:
         - name: year
           in: query
           required: false
-          description: Only show this calendar year (2000-2100)
+          description: Only this calendar year (2000 to 2100)
           schema:
             type: integer
       responses:
         '200':
-          description: Sales by month
+          description: Monthly sales
           content:
             application/json:
               schema:
@@ -2443,7 +2544,7 @@ paths:
                         units_sold:
                           type: integer
                         revenue:
-                          type: integer
+                          type: number
                   totals:
                     type: object
                     properties:
@@ -2452,7 +2553,7 @@ paths:
                       units_sold:
                         type: integer
                       revenue:
-                        type: integer
+                        type: number
                   best_month:
                     type: string
               example:
@@ -2461,16 +2562,16 @@ paths:
                   - month: 2026-01
                     orders: 5
                     units_sold: 20
-                    revenue: 18000
+                    revenue: 850.5
                 totals:
                   orders: 5
                   units_sold: 20
-                  revenue: 18000
+                  revenue: 850.5
                 best_month: 2026-01
   /stats/stock-by-unit:
     get:
       operationId: getStatsStockByUnit
-      summary: 'Stock aggregated by unit of measure: product count, total quantity, and low-stock count per unit.'
+      summary: Aggregated stock grouped by unit of measure.
       responses:
         '200':
           description: Stock by unit
@@ -2497,18 +2598,21 @@ paths:
                         low_stock_products:
                           type: integer
               example:
-                count: 1
-                total_quantity: 250
+                count: 2
+                total_quantity: 150
                 units:
+                  - unit: meter
+                    products: 1
+                    quantity: 100
+                    low_stock_products: 0
                   - unit: unit
-                    products: 25
-                    quantity: 250
-                    low_stock_products: 3
+                    products: 5
+                    quantity: 50
+                    low_stock_products: 2
   /stats/top-customers:
     get:
       operationId: getStatsTopCustomers
-      summary: Top customers by revenue, grouped by name and email.
-      description: Top customers by revenue, grouped by name and email. Excludes cancelled orders.
+      summary: Customers ranked by revenue, excluding cancelled orders.
       responses:
         '200':
           description: Top customers
@@ -2520,7 +2624,7 @@ paths:
                   count:
                     type: integer
                   revenue:
-                    type: integer
+                    type: number
                   currency:
                     type: string
                   items:
@@ -2538,28 +2642,28 @@ paths:
                           type: integer
               example:
                 count: 1
-                revenue: 18000
+                revenue: 850.5
                 currency: USD
                 items:
                   - customer_name: Alice
                     customer_email: alice@example.com
-                    orders: 5
-                    revenue: 18000
+                    orders: 3
+                    revenue: 500
   /stats/top-products:
     get:
       operationId: getStatsTopProducts
-      summary: Top-selling products sorted by units sold or revenue, with revenue share percentage.
+      summary: Top-selling products by units sold or revenue, excluding cancelled orders.
       parameters:
         - name: limit
           in: query
           required: false
-          description: How many products to return (1-50, default 5)
+          description: How many products to return (1 to 50, default 5)
           schema:
             type: integer
         - name: sort_by
           in: query
           required: false
-          description: Sort by 'units_sold' or 'revenue' (default 'units_sold')
+          description: units_sold | revenue (default units_sold)
           schema:
             type: string
       responses:
@@ -2575,7 +2679,7 @@ paths:
                   sort_by:
                     type: string
                   total_revenue:
-                    type: integer
+                    type: number
                   currency:
                     type: string
                   items:
@@ -2596,20 +2700,20 @@ paths:
                         revenue:
                           type: integer
                         revenue_share:
-                          type: integer
+                          type: number
               example:
                 count: 1
                 sort_by: units_sold
-                total_revenue: 18000
+                total_revenue: 850.5
                 currency: USD
                 items:
                   - id: 1
-                    name: Mainsail
-                    sku: SAIL-001
-                    orders: 5
+                    name: Sail Rope
+                    sku: SR-001
+                    orders: 3
                     units_sold: 20
-                    revenue: 18000
-                    revenue_share: 100
+                    revenue: 100
+                    revenue_share: 11.76
 components:
   securitySchemes:
     default:
